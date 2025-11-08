@@ -1,6 +1,6 @@
 trigger:
 - master
-# teste
+
 pool:
   vmImage: 'ubuntu-latest'
 
