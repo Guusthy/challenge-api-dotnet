@@ -5,30 +5,30 @@ pool:
   vmImage: 'ubuntu-latest'
 
 steps:
-
 - task: UseDotNet@2
+  displayName: 'Instalar .NET SDK 9.0'
   inputs:
     packageType: 'sdk'
-    version: '8.0.x'
+    version: '9.0.x'   
     installationPath: $(Agent.ToolsDirectory)/dotnet
 
+- script: dotnet --info
+  displayName: 'Exibir informações do SDK .NET'
 
 - script: dotnet restore challenge-api-dotnet/challenge-api-dotnet.csproj
   displayName: 'Restore dependencies'
 
-
 - script: dotnet build challenge-api-dotnet/challenge-api-dotnet.csproj --configuration Release --no-restore
   displayName: 'Build'
 
-
 - script: dotnet test challenge-api-dotnet.Tests/challenge-api-dotnet.Tests.csproj --no-build --verbosity normal
   displayName: 'Run tests'
-
 
 - script: dotnet publish challenge-api-dotnet/challenge-api-dotnet.csproj --configuration Release --output $(Build.ArtifactStagingDirectory)
   displayName: 'Publish'
 
 - task: PublishBuildArtifacts@1
+  displayName: 'Upload artifacts'
   inputs:
     PathtoPublish: '$(Build.ArtifactStagingDirectory)'
     ArtifactName: 'drop'
