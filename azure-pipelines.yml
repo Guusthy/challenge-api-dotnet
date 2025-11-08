@@ -4,31 +4,40 @@ trigger:
 pool:
   vmImage: 'ubuntu-latest'
 
+variables:
+  buildConfiguration: 'Release'
+  projectPath: 'challenge-api-dotnet/challenge-api-dotnet.csproj'
+
 steps:
+
 - task: UseDotNet@2
-  displayName: 'Instalar .NET SDK 9.0'
   inputs:
     packageType: 'sdk'
-    version: '9.0.x'   
+    version: '8.0.415'
     installationPath: $(Agent.ToolsDirectory)/dotnet
 
-- script: dotnet --info
-  displayName: 'Exibir informações do SDK .NET'
 
-- script: dotnet restore challenge-api-dotnet/challenge-api-dotnet.csproj
+- script: dotnet --info
+  displayName: 'Check .NET SDK version'
+
+
+- script: dotnet restore $(projectPath)
   displayName: 'Restore dependencies'
 
-- script: dotnet build challenge-api-dotnet/challenge-api-dotnet.csproj --configuration Release --no-restore
+
+- script: dotnet build $(projectPath) --configuration $(buildConfiguration) --no-restore
   displayName: 'Build'
 
-- script: dotnet test challenge-api-dotnet.Tests/challenge-api-dotnet.Tests.csproj --no-build --verbosity normal
+
+- script: dotnet test $(projectPath) --no-build --verbosity normal
   displayName: 'Run tests'
 
-- script: dotnet publish challenge-api-dotnet/challenge-api-dotnet.csproj --configuration Release --output $(Build.ArtifactStagingDirectory)
+
+- script: dotnet publish $(projectPath) --configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)
   displayName: 'Publish'
 
+
 - task: PublishBuildArtifacts@1
-  displayName: 'Upload artifacts'
   inputs:
     PathtoPublish: '$(Build.ArtifactStagingDirectory)'
     ArtifactName: 'drop'
