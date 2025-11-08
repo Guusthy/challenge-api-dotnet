@@ -1,0 +1,60 @@
+trigger:
+- master
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  projectPath: 'challenge-api-dotnet/challenge-api-dotnet.csproj'
+  azureSubscription: '2025 2TDSB RM556934 Thiago Renatino'
+  webAppName: 'mottu-api-gustavo'
+
+stages:
+- stage: Build
+  displayName: 'Build and Publish .NET 8 API'
+  jobs:
+  - job: Build
+    steps:
+    - task: UseDotNet@2
+      inputs:
+        packageType: 'sdk'
+        version: '8.0.x'
+        installationPath: $(Agent.ToolsDirectory)/dotnet
+
+    - script: dotnet restore $(projectPath)
+      displayName: 'Restore dependencies'
+
+    - script: dotnet build $(projectPath) --configuration $(buildConfiguration) --no-restore
+      displayName: 'Build project'
+
+    - script: dotnet publish $(projectPath) --configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)
+      displayName: 'Publish build output'
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: 'drop'
+
+- stage: Deploy
+  displayName: 'Deploy to Azure Web App'
+  dependsOn: Build
+  condition: succeeded()
+  jobs:
+  - deployment: DeployWebApp
+    environment: 'production'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: DownloadBuildArtifacts@1
+            inputs:
+              artifactName: 'drop'
+              downloadPath: '$(System.ArtifactsDirectory)'
+
+          - task: AzureWebApp@1
+            displayName: 'Deploy to Azure Web App'
+            inputs:
+              azureSubscription: '2025 2TDSB RM556934 Thiago Renatino'
+              appName: 'mottu-api-gustavo'
+              package: '$(System.ArtifactsDirectory)/drop'
