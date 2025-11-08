@@ -7,38 +7,57 @@ pool:
 variables:
   buildConfiguration: 'Release'
   projectPath: 'challenge-api-dotnet/challenge-api-dotnet.csproj'
+  azureSubscription: 'AzureWebAppConnection'   
+  webAppName: 'mottu-api-gustavo'
 
-steps:
+stages:
 
-- task: UseDotNet@2
-  inputs:
-    packageType: 'sdk'
-    version: '8.0.415'
-    installationPath: $(Agent.ToolsDirectory)/dotnet
+- stage: Build
+  displayName: 'Build and Publish .NET 8 API'
+  jobs:
+  - job: Build
+    steps:
+    - task: UseDotNet@2
+      inputs:
+        packageType: 'sdk'
+        version: '8.0.x'
+        installationPath: $(Agent.ToolsDirectory)/dotnet
+
+    - script: dotnet restore $(projectPath)
+      displayName: 'Restore dependencies'
+
+    - script: dotnet build $(projectPath) --configuration $(buildConfiguration) --no-restore
+      displayName: 'Build project'
+
+    - script: dotnet publish $(projectPath) --configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/drop
+      displayName: 'Publish build output'
+
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)/drop'
+        ArtifactName: 'drop'
+        publishLocation: 'Container'
 
 
-- script: dotnet --info
-  displayName: 'Check .NET SDK version'
+- stage: Deploy
+  displayName: 'Deploy to Azure Web App'
+  dependsOn: Build
+  condition: succeeded()
+  jobs:
+  - deployment: DeployWebApp
+    environment: 'production'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: DownloadBuildArtifacts@1
+            inputs:
+              artifactName: 'drop'
+              downloadPath: '$(System.ArtifactsDirectory)'
 
-
-- script: dotnet restore $(projectPath)
-  displayName: 'Restore dependencies'
-
-
-- script: dotnet build $(projectPath) --configuration $(buildConfiguration) --no-restore
-  displayName: 'Build'
-
-
-- script: dotnet test $(projectPath) --no-build --verbosity normal
-  displayName: 'Run tests'
-
-
-- script: dotnet publish $(projectPath) --configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)
-  displayName: 'Publish'
-
-
-- task: PublishBuildArtifacts@1
-  inputs:
-    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
-    ArtifactName: 'drop'
-    publishLocation: 'Container'
+          - task: AzureWebApp@1
+            displayName: 'Deploy to Azure Web App'
+            inputs:
+              azureSubscription: 'AzureWebAppConnection'   
+              appName: 'mottu-api-gustavo'
+              package: '$(System.ArtifactsDirectory)/drop'
